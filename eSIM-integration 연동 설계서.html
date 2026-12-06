@@ -1,0 +1,391 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>이스타항공 eSIM 연동 설계서</title>
+<style>
+body{background:#fff;color:#111;font-family:"Malgun Gothic","Apple SD Gothic Neo","Noto Sans KR",sans-serif;font-size:14px;line-height:1.65;margin:0;padding:32px 16px 64px}
+.doc{max-width:860px;margin:0 auto}
+h1{font-size:24px;margin:0 0 12px}
+h2{font-size:18px;margin:36px 0 10px;padding-bottom:4px;border-bottom:1px solid #111}
+h3{font-size:15px;margin:22px 0 8px}
+p{margin:8px 0}
+ul{margin:8px 0;padding-left:20px}
+li{margin:3px 0}
+code{font-family:Consolas,Menlo,monospace;font-size:.92em}
+.scroll{overflow-x:auto;margin:8px 0}
+table{border-collapse:collapse;width:100%;font-size:13.5px}
+th,td{border:1px solid #999;padding:6px 9px;text-align:left;vertical-align:top}
+th{background:#eee;font-weight:700;white-space:nowrap}
+td.c,th.c{text-align:center}
+table.info{width:auto;margin-bottom:12px}
+table.info th{width:90px}
+.note{font-size:13px;color:#444}
+pre{margin:0;font-family:Consolas,Menlo,monospace;font-size:12.5px;line-height:1.5;border:1px solid #999;padding:10px 12px;overflow-x:auto}
+.two{display:grid;grid-template-columns:repeat(auto-fit,minmax(300px,1fr));gap:12px}
+.two>div{min-width:0}
+.cap{font-size:13px;font-weight:700;margin-bottom:4px}
+
+/* 구성도 */
+.actors{display:grid;grid-template-columns:repeat(4,1fr);gap:10px;min-width:640px}
+.actor{border:1px solid #111;padding:8px 10px}
+.actor b{display:block}
+.actor span{font-size:12.5px;color:#444;line-height:1.5}
+.links{display:grid;grid-template-columns:repeat(3,1fr);gap:10px;min-width:640px;padding:0 12.5%;margin-top:10px;font-size:12.5px;text-align:center;color:#444;box-sizing:border-box}
+.links div{border-top:1px solid #111;padding-top:5px;position:relative}
+.links div::before,.links div::after{content:"";position:absolute;top:-5px;border:5px solid transparent}
+.links div::before{left:-1px;border-right-color:#111;border-left:0}
+.links div::after{right:-1px;border-left-color:#111;border-right:0}
+
+/* 기본 흐름 */
+.path{display:grid;grid-template-columns:repeat(5,1fr);gap:20px;min-width:700px}
+.step{position:relative;border:1px solid #111;padding:8px 10px}
+.step small{display:block;font-size:12px;color:#444}
+.step b{display:block;font-size:13.5px}
+.step span{font-size:12.5px;color:#444}
+.step:not(:last-child)::after{content:"";position:absolute;right:-15px;top:50%;margin-top:-5px;border:5px solid transparent;border-left:8px solid #111;border-right:0}
+
+/* 흐름도: 4개 열 = 8칸 격자 */
+.seq{min-width:680px;position:relative;display:grid;grid-template-columns:repeat(8,1fr);row-gap:10px;padding:0 0 12px;border:1px solid #999}
+.seq .ll{position:absolute;top:40px;bottom:0;width:0;border-left:1px dashed #aaa}
+.seq .ll:nth-of-type(1){left:12.5%}.seq .ll:nth-of-type(2){left:37.5%}.seq .ll:nth-of-type(3){left:62.5%}.seq .ll:nth-of-type(4){left:87.5%}
+.seq .hd{grid-column:span 2;text-align:center;font-weight:700;font-size:13px;padding:8px 4px;border-bottom:1px solid #999;background:#eee;position:relative;z-index:1}
+.m{position:relative;z-index:1;text-align:center;font-size:13px;line-height:1.45;padding:2px 10px 6px;border-bottom:1.5px solid #111}
+.m.back{border-bottom-style:dashed}
+.m::after{content:"";position:absolute;bottom:-6px;border:5px solid transparent}
+.m.R::after{right:-1px;border-left:8px solid #111;border-right:0}
+.m.L::after{left:-1px;border-right:8px solid #111;border-left:0}
+.m span{background:#fff;padding:0 3px}
+.self{position:relative;z-index:1;margin:0 8px;text-align:center;font-size:13px;line-height:1.45;padding:5px 8px;background:#fff;border:1px solid #111}
+.band{grid-column:1/-1;position:relative;z-index:1;margin:2px 12px;font-size:13px;padding:6px 10px;background:#f4f4f4;border:1px solid #999}
+.band.sec{font-weight:700;margin-top:8px}
+/* 메시지는 한 행에 하나씩 둔다 (1~4번째 div는 머리 행) */
+.seq>div:nth-of-type(5){grid-row:2}.seq>div:nth-of-type(6){grid-row:3}.seq>div:nth-of-type(7){grid-row:4}.seq>div:nth-of-type(8){grid-row:5}
+.seq>div:nth-of-type(9){grid-row:6}.seq>div:nth-of-type(10){grid-row:7}.seq>div:nth-of-type(11){grid-row:8}.seq>div:nth-of-type(12){grid-row:9}
+.seq>div:nth-of-type(13){grid-row:10}.seq>div:nth-of-type(14){grid-row:11}.seq>div:nth-of-type(15){grid-row:12}.seq>div:nth-of-type(16){grid-row:13}
+.c12{grid-column:2/4}.c23{grid-column:4/6}.c34{grid-column:6/8}.c13{grid-column:2/6}
+.s3{grid-column:5/7}
+@media print{ body{font-size:12px;padding:0} .seq,table,pre{break-inside:avoid} h2,h3{break-after:avoid} }
+</style>
+</head>
+<body>
+<div class="doc">
+
+<h1>이스타항공 eSIM 연동 설계서</h1>
+<table class="info">
+  <tr><th>문서 버전</th><td>v1.0 (초안)</td></tr>
+  <tr><th>작성일</th><td>2026-11-26</td></tr>
+  <tr><th>작성</th><td>로밍도깨비</td></tr>
+  <tr><th>보안 등급</th><td>대외비</td></tr>
+</table>
+<p>본 문서는 이스타항공과 로밍도깨비 간 eSIM 판매 연동의 구조와 처리 흐름을 기술합니다. 필드별 규격과 응답 예시는 「이스타항공 eSIM 연동 API 규격서 v1.0」에 있습니다. 두 문서의 내용이 다르면 규격서를 따릅니다.</p>
+
+<h2>1. 개요</h2>
+<h3>1.1 연동 범위</h3>
+<p>이스타항공은 자사 웹·앱에서 eSIM을 판매하고 결제를 받습니다. 결제가 끝나면 이스타항공 서버가 로밍도깨비 API로 주문을 전달합니다. 로밍도깨비는 eSIM을 발권하여 고객에게 전달합니다.</p>
+<p>이스타항공의 개발 범위는 서버 간 API 8개입니다. 고객 화면에 넣는 로밍도깨비 모듈은 없습니다. 로밍도깨비가 이스타항공 서버로 보내는 통보(웹훅)도 없습니다.</p>
+
+<h3>1.2 기본 흐름</h3>
+<div class="scroll"><div class="path">
+  <div class="step"><small>이스타항공 서버</small><b>① 토큰 발급</b><span>유효 시간 30분</span></div>
+  <div class="step"><small>이스타항공 서버</small><b>② 구매 가능 여부 확인</b><span><code>/order/check</code></span></div>
+  <div class="step"><small>고객</small><b>③ 결제</b><span>이스타항공 화면</span></div>
+  <div class="step"><small>이스타항공 서버</small><b>④ 주문 생성</b><span><code>/order/create</code></span></div>
+  <div class="step"><small>로밍도깨비</small><b>⑤ eSIM 발권·전달</b><span>알림톡·메일</span></div>
+</div></div>
+<p class="note">변경, 취소, 강제 취소, 상태 조회는 주문 생성 이후 해당 사유가 생겼을 때 호출합니다.</p>
+
+<h3>1.3 API 목록</h3>
+<div class="scroll"><table>
+  <tr><th>#</th><th>API</th><th>경로</th><th>호출 시점</th></tr>
+  <tr><td>1</td><td>토큰 발급</td><td><code>/oauth2/token</code></td><td>다른 API를 호출하기 전. <code>client_id</code>와 <code>client_secret</code>으로 발급</td></tr>
+  <tr><td>2</td><td>토큰 갱신</td><td><code>/oauth2/token/refresh</code></td><td>토큰 만료 전</td></tr>
+  <tr><td>3</td><td>구매 가능 여부 확인</td><td><code>/order/check</code></td><td>고객이 상품을 선택했을 때. 판매가와 구매 가능 여부를 응답</td></tr>
+  <tr><td>4</td><td>주문 생성</td><td><code>/order/create</code></td><td>고객 결제 완료 후</td></tr>
+  <tr><td>5</td><td>주문 변경</td><td><code>/order/update</code></td><td>출발일, 휴대폰 번호, 이메일 변경 시 (발권 전에 한함)</td></tr>
+  <tr><td>6</td><td>주문 상태 조회</td><td><code>/order/status</code></td><td>주문, 설치, 사용 상태 확인 시</td></tr>
+  <tr><td>7</td><td>주문 취소</td><td><code>/order/cancel</code></td><td>발권 전 취소 시</td></tr>
+  <tr><td>8</td><td>주문 강제 취소</td><td><code>/order/force-cancel</code></td><td>발권 중 또는 발권 완료 후 취소 시 (지연, 결항 등)</td></tr>
+</table></div>
+<p class="note">전 API의 메서드는 <code>POST</code>, 본문은 JSON입니다. 경로 앞에 <code>/esta/v1</code>(가칭)이 붙습니다. 예: <code>POST https://api.rokebi.com/esta/v1/order/create</code></p>
+
+<h2>2. 용어</h2>
+<div class="scroll"><table>
+  <tr><th>용어</th><th>설명</th></tr>
+  <tr><td>발권</td><td>eSIM을 생성하여 고객이 설치 가능한 상태로 만드는 처리입니다. 항공권 발권과 무관합니다. 발권이 끝나면 고객은 설치용 QR을 받습니다.</td></tr>
+  <tr><td>알림톡</td><td>카카오톡 안내 메시지입니다. 로밍도깨비가 고객 휴대폰 번호로 발송합니다.</td></tr>
+  <tr><td>주문번호 <code>p_order_id</code></td><td>이스타항공이 부여하는 eSIM 주문 1건의 번호입니다(partner order id). 변경, 조회, 취소는 이 번호로 요청합니다. 항공 예약번호는 <code>pnr</code>에 넣습니다.</td></tr>
+  <tr><td>상품 서브 주문번호 <code>sub_id</code></td><td>주문 내 eSIM 1장의 번호입니다. 주문 1건에 eSIM이 2장이면 <code>sub_id</code>는 2개입니다.</td></tr>
+  <tr><td>SKU <code>sku</code></td><td>상품 ID입니다. 로밍도깨비가 제공하는 상품 목록에 있습니다.</td></tr>
+  <tr><td>판매가 <code>prm_price</code></td><td>현재 적용되는 판매 가격입니다. 구매 가능 여부 확인의 응답에 있습니다.</td></tr>
+  <tr><td>결제 금액 <code>paid</code>, <code>total</code></td><td><code>paid</code>는 eSIM 1장의 결제 금액입니다. <code>total</code>은 주문 전체의 합계입니다.</td></tr>
+  <tr><td>출발일 <code>dpt_date</code></td><td>항공편 출발 날짜(한국 날짜)입니다. 발권 시점의 기준입니다.</td></tr>
+  <tr><td>상태 <code>I</code> <code>D</code> <code>R</code> <code>U</code></td><td>주문의 진행 단계입니다. <code>I</code> 예약, <code>D</code> 발권 대기, <code>R</code> 발권 중, <code>U</code> 발권 완료. 4절 참조.</td></tr>
+</table></div>
+
+<h2>3. 역할 분담</h2>
+<div class="scroll">
+  <div class="actors">
+    <div class="actor"><b>고객</b><span>이스타항공에서 항공권과 eSIM 구매. eSIM은 휴대폰으로 수령</span></div>
+    <div class="actor"><b>이스타항공</b><span>웹·앱 판매, 결제. 서버에서 로밍도깨비 API 호출</span></div>
+    <div class="actor"><b>로밍도깨비</b><span>주문 보관, 발권, 고객 전달, 상태 응답</span></div>
+    <div class="actor"><b>현지 통신사</b><span>eSIM 발급·회수, 설치·사용 상태 제공</span></div>
+  </div>
+  <div class="links">
+    <div>구매, 결제, 환불</div>
+    <div>API 8개 (HTTPS, 토큰 인증)</div>
+    <div>발급, 회수, 상태 조회</div>
+  </div>
+</div>
+<div class="scroll"><table>
+  <tr><th>업무</th><th>이스타항공</th><th>로밍도깨비</th></tr>
+  <tr><td>상품 노출, 판매 화면</td><td>담당</td><td>상품 목록(SKU, 가격) 시트 제공</td></tr>
+  <tr><td>고객 결제, 환불</td><td>담당</td><td>관여하지 않음. 환불 금액만 응답으로 제공</td></tr>
+  <tr><td>주문 접수, 보관</td><td>API 호출</td><td>담당</td></tr>
+  <tr><td>eSIM 발권, QR 전달</td><td>-</td><td>담당 (알림톡, 메일)</td></tr>
+  <tr><td>설치, 사용 문의 응대</td><td>-</td><td>담당 (로밍도깨비 고객센터)</td></tr>
+  <tr><td>주문, 정산 내역 확인</td><td>파트너스 포탈에서 조회</td><td>포탈 제공</td></tr>
+</table></div>
+<p class="note">로밍도깨비가 고객에게 보내는 알림톡과 메일은 이스타항공을 거치지 않습니다. 이스타항공 서버는 주문 생성 요청에 고객이 수신하는 휴대폰 번호와 이메일을 <b>반드시</b> 넣어야 합니다.</p>
+
+<h2>4. 주문 상태</h2>
+<p>주문은 I, D, R, U 순서로 진행합니다. 시각의 기준은 출발일 13:00(KST)입니다.</p>
+<div class="scroll"><table>
+  <tr><th></th><th>I (예약)</th><th>D (발권 대기)</th><th>R (발권 중)</th><th>U (발권 완료)</th></tr>
+  <tr><th>시작 시점</th><td>주문 접수<br>(출발 8일 이상 전)</td><td>출발 8일 전 13:00</td><td>출발 전날 13:00</td><td>발권 완료 시</td></tr>
+  <tr><th>고객 안내</th><td>예약 접수 안내</td><td>발권 안내<br>(발권 버튼 포함)</td><td>-</td><td>eSIM 설치 안내 (QR)</td></tr>
+  <tr><th>발권</th><td>미발권</td><td>고객이 발권 버튼으로 직접 발권 가능. 발권 즉시 U</td><td>미발권 주문을 로밍도깨비가 자동 발권</td><td>완료</td></tr>
+  <tr><th>이스타항공<br>가능 작업</th><td>변경, 취소</td><td>변경, 취소<br>(고객이 이미 발권한 경우 불가)</td><td>변경, 취소 불가<br>강제 취소만 가능</td><td>변경, 취소 불가<br>미사용이면 강제 취소 가능</td></tr>
+</table></div>
+
+<h3>4.1 주문 시점별 시작 상태</h3>
+<div class="scroll"><table>
+  <tr><th>주문 시점 (출발일 13:00까지 남은 시간)</th><th>시작 상태</th><th>이후 처리</th></tr>
+  <tr><td>8일(192시간) 이상</td><td><code>I</code> 예약</td><td>출발 8일 전 13:00에 <code>D</code>로 자동 전환</td></tr>
+  <tr><td>24시간 초과, 8일 미만</td><td><code>D</code> 발권 대기</td><td>고객이 직접 발권하거나 출발 전날 13:00에 자동 발권</td></tr>
+  <tr><td>24시간 이하</td><td><code>R</code> 발권 중</td><td>접수 즉시 발권. 일반 취소와 변경 불가</td></tr>
+</table></div>
+
+<h3>4.2 고객 직접 발권</h3>
+<p>D 상태에서는 고객이 발권 안내의 버튼으로 직접 발권합니다. 이 경우 주문은 즉시 <code>U</code>가 됩니다. 따라서 출발 전날 13:00 이전에도 주문이 <code>U</code> 상태인 경우가 있습니다.</p>
+<p class="note">예: 12월 20일 출발 주문은 12월 12일 13:00에 <code>D</code>가 됩니다. 고객이 12월 15일에 발권하면 그 시점에 <code>U</code>가 됩니다. 고객이 발권하지 않으면 12월 19일 13:00에 자동 발권되어 <code>U</code>가 됩니다.</p>
+
+<h2>5. 처리 흐름</h2>
+<p>흐름도는 위에서 아래로 시간 순서입니다. 실선은 요청, 점선은 응답, 번호는 순서입니다. 이스타항공에서 로밍도깨비로 가는 실선이 이스타항공의 구현 대상입니다.</p>
+<p>이스타항공 서버는 <code>/oauth2/token</code>으로 발급받은 토큰을 모든 호출의 <code>Authorization: Bearer {access_token}</code> 헤더에 <b>반드시</b> 넣어야 합니다. 토큰의 유효 시간은 30분입니다. 이스타항공 서버는 만료 전에 <code>/oauth2/token/refresh</code>로 토큰을 갱신합니다. 토큰이 만료된 후에는 토큰을 다시 발급받습니다. 아래 흐름도에서 토큰 단계는 생략했습니다.</p>
+
+<h3>5.1 구매</h3>
+<div class="scroll"><div class="seq">
+  <i class="ll"></i><i class="ll"></i><i class="ll"></i><i class="ll"></i>
+  <div class="hd">고객</div><div class="hd">이스타항공</div><div class="hd">로밍도깨비</div><div class="hd">현지 통신사</div>
+  <div class="m R c12"><span>(1) eSIM 상품 선택</span></div>
+  <div class="m R c23"><span>(2) <code>/order/check</code> 상품 SKU</span></div>
+  <div class="m L back c23"><span>(3) 판매가, 구매 가능 여부(Y/N)</span></div>
+  <div class="m R c12"><span>(4) 결제</span></div>
+  <div class="m R c23"><span>(5) <code>/order/create</code> 주문번호, 출발일, 연락처, 상품, 금액</span></div>
+  <div class="self s3">(6) 검증: 금액, 중복, SKU, 한도</div>
+  <div class="m L back c23"><span>(7) 접수 결과, 상품별 상태(I / D / R)</span></div>
+  <div class="m L c13"><span>(8) 접수 안내 (알림톡, 메일)</span></div>
+  <div class="band">금액 규칙: 상품별 <code>paid</code>는 (3)의 판매가(<code>prm_price</code>)와 <b>반드시</b> 같아야 합니다. <code>total</code>은 <code>paid</code>의 합과 <b>반드시</b> 같아야 합니다. 로밍도깨비는 금액이 다른 주문을 거절합니다.</div>
+</div></div>
+
+<h3>5.2 발권 및 전달</h3>
+<p>이 구간에서 이스타항공이 호출할 API는 없습니다.</p>
+<div class="scroll"><div class="seq">
+  <i class="ll"></i><i class="ll"></i><i class="ll"></i><i class="ll"></i>
+  <div class="hd">고객</div><div class="hd">이스타항공</div><div class="hd">로밍도깨비</div><div class="hd">현지 통신사</div>
+  <div class="self s3">(1) 출발 8일 전 13:00: I → D</div>
+  <div class="m L c13"><span>(2) 발권 안내 (발권 버튼 포함)</span></div>
+  <div class="band sec">가. 고객 직접 발권 (출발 전날 13:00 이전)</div>
+  <div class="m R c13"><span>(3) 발권 버튼 선택</span></div>
+  <div class="m R c34"><span>(4) eSIM 발급 요청</span></div>
+  <div class="m L back c34"><span>(5) eSIM 발급</span></div>
+  <div class="m L c13"><span>(6) eSIM 설치 안내 (QR), 상태 U</span></div>
+  <div class="band sec">나. 자동 발권 (고객이 발권하지 않은 주문)</div>
+  <div class="self s3">(7) 출발 전날 13:00: D → R</div>
+  <div class="m R c34"><span>(8) eSIM 발급 요청, 발급</span></div>
+  <div class="m L c13"><span>(9) eSIM 설치 안내 (QR), 상태 U</span></div>
+  <div class="band">로밍도깨비는 발권 완료를 이스타항공 서버로 통보하지 않습니다. 현재 상태는 <code>/order/status</code>로 조회합니다.</div>
+</div></div>
+
+<h3>5.3 일정, 연락처 변경</h3>
+<div class="scroll"><div class="seq">
+  <i class="ll"></i><i class="ll"></i><i class="ll"></i><i class="ll"></i>
+  <div class="hd">고객</div><div class="hd">이스타항공</div><div class="hd">로밍도깨비</div><div class="hd">현지 통신사</div>
+  <div class="m R c12"><span>(1) 항공편 일정 또는 연락처 변경</span></div>
+  <div class="m R c23"><span>(2) <code>/order/update</code> 변경할 값 (출발일, 전화, 이메일)</span></div>
+  <div class="m L back c23"><span>(3) 변경 후 값</span></div>
+  <div class="band">변경은 발권 전(I, D) 상태에서만 처리됩니다. 그 외 상태의 요청은 <code>-3000</code>으로 거절됩니다. 고객이 직접 발권한 주문(U)도 거절됩니다.</div>
+</div></div>
+
+<h3>5.4 취소 (발권 전)</h3>
+<div class="scroll"><div class="seq">
+  <i class="ll"></i><i class="ll"></i><i class="ll"></i><i class="ll"></i>
+  <div class="hd">고객</div><div class="hd">이스타항공</div><div class="hd">로밍도깨비</div><div class="hd">현지 통신사</div>
+  <div class="m R c12"><span>(1) 취소 요청</span></div>
+  <div class="m R c23"><span>(2) <code>/order/cancel</code> 주문번호, 사유</span></div>
+  <div class="m L back c23"><span>(3) 전 상품 C, <code>total</code> = 환불 금액</span></div>
+  <div class="m L c12"><span>(4) 결제 취소(환불)</span></div>
+  <div class="band">취소는 주문 전체 단위입니다. 발권 중이거나 발권 완료된 주문의 요청은 <code>-3000</code>으로 거절됩니다. 이 경우 이스타항공 서버는 <b>반드시</b> 5.5의 강제 취소로 요청해야 합니다. 이스타항공은 취소된 주문번호를 다시 <b>사용할 수 있습니다</b>.</div>
+</div></div>
+
+<h3>5.5 강제 취소 (발권 후)</h3>
+<div class="scroll"><div class="seq">
+  <i class="ll"></i><i class="ll"></i><i class="ll"></i><i class="ll"></i>
+  <div class="hd">고객</div><div class="hd">이스타항공</div><div class="hd">로밍도깨비</div><div class="hd">현지 통신사</div>
+  <div class="m R c23"><span>(1) <code>/order/force-cancel</code> 주문번호, 사유(필수)</span></div>
+  <div class="m R c34"><span>(2) 사용 여부 확인</span></div>
+  <div class="m L back c34"><span>(3) 사용 이력</span></div>
+  <div class="band">사용 이력이 있는 경우: 주문 내 eSIM 중 1장이라도 데이터 사용이 측정되면 강제 취소는 거절됩니다. 미사용 eSIM도 취소되지 않으며 주문 전체가 유지됩니다. 응답은 <code>-3000</code>(<code>ORDER_ESIM_ALREADY_USE</code>)이고 <code>total</code>은 0입니다.</div>
+  <div class="m R c34"><span>(4) eSIM 회수(삭제)</span></div>
+  <div class="m L back c23"><span>(5) 전 상품 FC, <code>total</code> = 환불 금액</span></div>
+  <div class="m L c12"><span>(6) 결제 취소(환불)</span></div>
+  <div class="band">사유 코드: <code>FLT_DLY</code> 항공편 지연, <code>FLT_CXL</code> 항공편 결항, <code>C_OTH</code> 기타. 강제 취소는 주문 전체 단위이며 상품 일부만 취소하는 기능은 없습니다.</div>
+</div></div>
+
+<h3>5.6 고객이 로밍도깨비에 직접 환불을 요청한 경우</h3>
+<div class="scroll"><div class="seq">
+  <i class="ll"></i><i class="ll"></i><i class="ll"></i><i class="ll"></i>
+  <div class="hd">고객</div><div class="hd">이스타항공</div><div class="hd">로밍도깨비</div><div class="hd">현지 통신사</div>
+  <div class="m R c13"><span>(1) 환불 문의 (현지 개통 불가 등)</span></div>
+  <div class="self s3">(2) 환불 검토 시작: U → RF</div>
+  <div class="m R c23"><span>(3) <code>/order/status</code></span></div>
+  <div class="m L back c23"><span>(4) 해당 상품 RF</span></div>
+  <div class="m L c13"><span>(5) 승인 시 로밍도깨비가 고객에게 직접 환불</span></div>
+  <div class="band">RF는 환불 검토 중인 상태입니다. RF 상품이 1개라도 있는 주문의 취소와 강제 취소는 <code>-1006</code>으로 거절됩니다. 이중 환불을 막기 위한 처리입니다. 환불이 반려되면 상태는 U로 돌아갑니다.</div>
+</div></div>
+
+<h2>6. 상태별 가능 작업</h2>
+<p>진행 상태는 I(예약) → D(발권 대기) → R(발권 중) → U(발권 완료)입니다. 종료 상태는 C(취소), FC(강제 취소)입니다. RF(환불 검토)는 검토 중인 상태이며 반려되면 U로 돌아갑니다.</p>
+<div class="scroll"><table>
+  <tr><th>상태</th><th>설명</th><th class="c">변경<br>update</th><th class="c">취소<br>cancel</th><th class="c">강제 취소<br>force-cancel</th></tr>
+  <tr><td><code>I</code></td><td>접수됨. 출발 8일 이상 남음</td><td class="c">가능</td><td class="c">가능 → C</td><td class="c">가능<br>(일반 취소 사용)</td></tr>
+  <tr><td><code>D</code></td><td>발권 대기. 출발 8일 미만. 고객 직접 발권 가능</td><td class="c">가능</td><td class="c">가능 → C</td><td class="c">가능<br>(일반 취소 사용)</td></tr>
+  <tr><td><code>R</code></td><td>발권 진행 중</td><td class="c">-3000</td><td class="c">-3000</td><td class="c">가능 → FC</td></tr>
+  <tr><td><code>U</code></td><td>발권 완료(고객 직접 또는 자동). QR 전달됨</td><td class="c">-3000</td><td class="c">-3000</td><td class="c">미사용이면 → FC</td></tr>
+  <tr><td><code>RF</code></td><td>로밍도깨비 환불 검토 중</td><td class="c">-3000</td><td class="c">-1006</td><td class="c">-1006</td></tr>
+  <tr><td><code>C</code> <code>FC</code></td><td>취소 완료. 같은 주문번호로 재주문 가능</td><td class="c">-3000</td><td class="c">-1006</td><td class="c">-1006</td></tr>
+</table></div>
+<p class="note">상태는 주문 단위가 아니라 상품(<code>sub_id</code>) 단위로 응답합니다. 주문 1건에 eSIM이 3장이면 상태도 3개입니다.</p>
+
+<h2>7. 오류 코드</h2>
+<p>이스타항공 서버는 성공 여부를 <b>반드시</b> 응답 본문의 <code>result</code>로 판정해야 합니다. <code>0</code>은 성공, 음수는 실패입니다.</p>
+<div class="scroll"><table>
+  <tr><th>코드</th><th>대상 API</th><th>설명</th></tr>
+  <tr><td><code>-1010</code></td><td>전체</td><td>인증 실패. 토큰 없음, 토큰 만료, 미등록 IP, <code>client_id</code> 또는 <code>client_secret</code> 불일치. 토큰 만료 시에는 다시 발급받습니다.</td></tr>
+  <tr><td><code>-1016</code></td><td>전체</td><td>요청 형식 오류. 필수값 누락, 날짜·전화번호·이메일 형식 오류, 지난 출발일</td></tr>
+  <tr><td><code>-1003</code></td><td>구매 가능 여부 확인, 주문 생성</td><td>존재하지 않는 상품 또는 구매 불가 상품 포함</td></tr>
+  <tr><td><code>-1005</code></td><td>주문 생성</td><td>같은 주문번호의 미취소 주문이 이미 있음</td></tr>
+  <tr><td><code>-1006</code></td><td>주문 생성</td><td>상품 결제 금액(<code>paid</code>)이 현재 판매가와 다름</td></tr>
+  <tr><td><code>-1008</code></td><td>주문 생성</td><td>합계(<code>total</code>)가 <code>paid</code>의 합과 다름</td></tr>
+  <tr><td><code>-1002</code></td><td>주문 생성</td><td>재고 소진 (일일 주문 한도 초과)</td></tr>
+  <tr><td><code>-1002</code></td><td>변경, 조회, 취소, 강제 취소</td><td>해당 주문번호의 주문 없음</td></tr>
+  <tr><td><code>-3000</code></td><td>변경</td><td>변경 불가 상태 (발권 진행·완료, 취소·환불된 주문)</td></tr>
+  <tr><td><code>-3000</code></td><td>취소</td><td>일반 취소 불가 상태 (발권 진행·완료). 강제 취소를 사용합니다.</td></tr>
+  <tr><td><code>-3000</code></td><td>강제 취소</td><td>사용된 eSIM이 있어 취소 불가</td></tr>
+  <tr><td><code>-1006</code></td><td>취소, 강제 취소</td><td>환불이 발생하지 않는 주문. 전부 취소·환불된 주문이거나 환불 검토(RF) 상품이 포함된 주문</td></tr>
+  <tr><td><code>-4000</code></td><td>전체</td><td>시스템 오류</td></tr>
+</table></div>
+<p class="note">취소와 강제 취소의 실패 응답에서 <code>total</code>은 0입니다. <code>data</code>에는 각 상품의 현재 상태가 들어갑니다.</p>
+
+<h2>8. 구현 요구 사항</h2>
+<ul>
+  <li>이스타항공 서버는 성공 여부를 <b>반드시</b> 응답 본문의 <code>result</code>로 판정해야 합니다. <code>result</code>가 0이면 성공이고 음수이면 실패입니다.</li>
+  <li>출발 전날 13:00 이전에도 주문이 발권 완료(U) 상태인 경우가 있습니다. 로밍도깨비는 고객이 직접 발권한 주문의 변경과 취소를 <code>-3000</code>으로 거절합니다. 이 경우 이스타항공 서버는 <b>반드시</b> 강제 취소로 요청해야 합니다.</li>
+  <li>이스타항공 서버는 출발일을 <b>반드시</b> 한국 날짜(<code>yyyy-MM-dd</code>)로 보내야 합니다. 로밍도깨비는 해당 일자 13:00(KST)을 기준으로 8일과 24시간을 계산합니다. 로밍도깨비는 지난 날짜를 거절합니다.</li>
+  <li>로밍도깨비는 주문의 휴대폰 번호와 이메일로 eSIM을 전달합니다. 휴대폰 번호는 <b>반드시</b> 숫자 8~15자리여야 합니다. 이스타항공 서버는 번호 앞에 <code>+</code>를 <b>붙일 수 있습니다</b>. 로밍도깨비 서버는 하이픈과 공백을 제거합니다. 이메일은 <b>반드시</b> 5~128자여야 합니다. 로밍도깨비는 형식이 맞지 않는 요청을 <code>-1016</code>으로 거절합니다.</li>
+  <li>이스타항공은 서버 IP를 <b>반드시</b> 사전에 등록해야 합니다. 로밍도깨비는 미등록 IP의 토큰 발급 요청을 거절합니다. 로밍도깨비는 운영 계정과 개발 계정(<code>client_id</code>, <code>client_secret</code>)을 별도로 발급합니다.</li>
+  <li>일일 주문 한도가 있습니다. 한도를 넘으면 로밍도깨비는 구매 가능 여부를 전부 <code>N</code>(재고 소진)으로 응답하고 주문 생성을 거절합니다.</li>
+  <li>이스타항공은 <b>반드시</b> 응답의 <code>total</code>을 환불 금액으로 사용해야 합니다. 취소와 강제 취소의 성공 응답에서 <code>total</code>은 해당 요청의 환불 금액입니다. 실패 응답에서 <code>total</code>은 0입니다.</li>
+</ul>
+
+<h2>9. 요청·응답 예시 (주문 생성)</h2>
+<p>eSIM 2장을 주문 1건으로 전달하는 예시입니다. 다른 API의 예시는 규격서에 있습니다.</p>
+<div class="two">
+  <div><div class="cap">요청 <code>POST /esta/v1/order/create</code></div>
+<pre>{
+  "p_order_id": "ORD-20260904-001",
+  "dpt_date": "2026-09-10",
+  "email": "hong@example.com",
+  "mobile": "01012345678",
+  "pnr": "ABC123",
+  "ccode": "JP",
+  "total": { "amt": 13500, "cur": "KRW" },
+  "items": [
+    {
+      "sub_id": "1",
+      "sku": "JP-DAY-5GB",
+      "paid": { "amt": 4500, "cur": "KRW" }
+    },
+    {
+      "sub_id": "2",
+      "sku": "JP-WEEK-10GB",
+      "paid": { "amt": 9000, "cur": "KRW" }
+    }
+  ]
+}</pre></div>
+  <div><div class="cap">응답 (성공)</div>
+<pre>{
+  "result": 0,
+  "desc": "SUCCESS",
+  "p_order_id": "ORD-20260904-001",
+  "data": [
+    {
+      "sub_id": "1",
+      "sku": "JP-DAY-5GB",
+      "status": "D"
+    },
+    {
+      "sub_id": "2",
+      "sku": "JP-WEEK-10GB",
+      "status": "D"
+    }
+  ],
+  "responseTm": "2026-09-04T16:17:00.330+0900"
+}</pre></div>
+</div>
+<p class="note">9월 4일에 접수한 9월 10일 출발 주문입니다. 남은 시간이 8일 미만이므로 두 상품 모두 <code>D</code>(발권 대기)로 접수됩니다. <code>total</code> 13,500원은 <code>paid</code> 4,500원과 9,000원의 합입니다.</p>
+
+<h2>10. 연동 절차</h2>
+<div class="scroll"><table>
+  <tr><th>단계</th><th>이스타항공</th><th>로밍도깨비</th></tr>
+  <tr><td>1. 사전 협의</td><td>11.2 협의 항목 회신</td><td>상품 시트(SKU, 상품명, 정상가, 판매가, 판매 기간) 전달</td></tr>
+  <tr><td>2. 개발 환경 개통</td><td>개발 서버 출구 IP(로밍도깨비로 나가는 IP), 담당자 연락처, 테스트용 휴대폰 번호 전달</td><td>개발용 <code>client_id</code>, <code>client_secret</code> 및 개발 파트너스 포탈 계정 발급</td></tr>
+  <tr><td>3. 개발, 연동 시험</td><td>API 8개 구현, 5절의 흐름 6개 시험</td><td>시험 주문 발권 확인, 문의 대응</td></tr>
+  <tr><td>4. 운영 개통</td><td>운영 서버 출구 IP 전달, 상품 등록</td><td>운영 계정 발급, 운영 상품·가격 반영</td></tr>
+  <tr><td>5. 오픈</td><td>판매 시작</td><td>첫 주문 발권 확인</td></tr>
+</table></div>
+<div class="scroll"><table>
+  <tr><th>구분</th><th>운영</th><th>개발</th></tr>
+  <tr><td>API</td><td><code>https://api.rokebi.com</code></td><td><code>https://tb-api.rokebi.com</code></td></tr>
+  <tr><td>파트너스 포탈</td><td><code>https://partners.rokebi.com</code></td><td><code>https://tb-partners.rokebi.com</code></td></tr>
+</table></div>
+<p class="note">API 경로는 두 환경이 같습니다.</p>
+
+<h2>11. 협의 사항</h2>
+<p>이 절은 개발 범위 밖의 사업·운영 협의 내용입니다.</p>
+
+<h3>11.1 정산 (현행 기준, 협의 대상)</h3>
+<div class="scroll"><table>
+  <tr><th>발생 건</th><th>정산 반영</th><th>반영 월</th></tr>
+  <tr><td>주문 접수</td><td>상품 금액 가산</td><td>주문한 달</td></tr>
+  <tr><td>취소(C), 강제 취소(FC)</td><td>상품 금액 차감</td><td>취소한 달 (주문한 달의 청구는 수정하지 않음)</td></tr>
+  <tr><td>로밍도깨비 환불(RF)</td><td>차감하지 않음</td><td>- (로밍도깨비가 고객에게 직접 보상)</td></tr>
+</table></div>
+<p class="note">예: 1월 주문을 3월에 취소하면 1월 청구는 유지하고 3월 청구에서 차감합니다. 주문과 정산 내역은 파트너스 포탈에서 월별로 조회하며 엑셀로 내려받습니다.</p>
+
+<h3>11.2 협의 항목</h3>
+<div class="scroll"><table>
+  <tr><th>#</th><th>항목</th><th>내용</th></tr>
+  <tr><td>1</td><td>판매 상품, 가격</td><td>판매 국가, 일수, 용량 구성. 정상가와 판매가. 프로모션 기간. 확정 후 로밍도깨비가 SKU 목록 시트를 전달합니다.</td></tr>
+  <tr><td>2</td><td>고객 안내 발신 명의, 문구</td><td>대상은 예약 접수 안내, 발권 안내(발권 버튼), eSIM 설치 안내 3종입니다. 알림톡 발신 프로필과 메일 제목·본문의 이스타항공 표기 방식을 정해야 합니다.</td></tr>
+  <tr><td>3</td><td>발권 시각</td><td>고객 발권 시작(출발 8일 전)과 자동 발권(출발 전날 13:00)을 그대로 적용할지 여부. 이스타항공의 항공권 변경·취소 마감 시각과 다르면 항공권은 변경 가능하나 eSIM은 이미 발권된 구간이 생깁니다.</td></tr>
+  <tr><td>4</td><td>일일 주문 금액 한도</td><td>인증 정보 유출 시 피해를 제한하는 장치입니다. 예상 일 매출 대비 배수를 정해야 합니다.</td></tr>
+  <tr><td>5</td><td>정산 기준</td><td>11.1 기준의 적용 여부. 월 마감일, 청구 주기, 로밍도깨비 환불(RF) 건을 청구에서 차감하지 않는 규칙에 대한 동의 여부.</td></tr>
+  <tr><td>6</td><td>API 경로, 주문번호 형식</td><td>규격서의 <code>/esta/v1</code>은 가칭입니다. 주문번호(<code>p_order_id</code>)로 쓸 이스타항공 번호(예약번호, 결제번호 등)와 <code>pnr</code>, <code>ccode</code>의 전송 여부를 정해야 합니다.</td></tr>
+</table></div>
+
+</div>
+</body>
+</html>
